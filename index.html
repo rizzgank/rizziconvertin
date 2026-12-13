@@ -24,6 +24,14 @@
 <section class="card">
   <h2>Pengaturan tracing</h2>
   <div class="grid">
+    <label>Jenis gambar<select id="mode">
+      <option value="auto">Otomatis (disarankan)</option>
+      <option value="logo">Logo / ikon (paling ringan)</option>
+      <option value="kartun">Kartun / ilustrasi</option>
+      <option value="realistis">Realistis / foto</option>
+    </select></label>
+    <label>Maksimal layer <output></output><input type="range" id="max" min="5" max="300" step="5" value="30"></label>
+    <label class="check"><input type="checkbox" id="merge" checked> Gabung warna sama (layer jauh lebih sedikit)</label>
     <label>Jumlah warna <output></output><input type="range" id="colors" min="2" max="32" value="8"></label>
     <label>Detail (resolusi) <output></output><input type="range" id="size" min="128" max="1200" step="8" value="600"></label>
     <label>Buang bintik (px) <output></output><input type="range" id="speck" min="1" max="200" value="16"></label>
@@ -62,6 +70,7 @@
     <label>Ukuran gambar di kanvas (%) <output></output><input type="range" id="fit" min="10" max="100" value="80"></label>
     <label>Durasi (detik)<input type="number" id="dur" min="0.5" max="600" step="0.5" value="2"></label>
     <label>Latar<select id="bg"><option value="#FF000000">Hitam</option><option value="#FFFFFFFF">Putih</option><option value="#00000000">Transparan</option></select></label>
+    <label class="check"><input type="checkbox" id="merge2" checked> Gabung layer sewarna</label>
     <label class="check"><input type="checkbox" id="reverse"> Balik urutan layer</label>
   </div>
 </section>

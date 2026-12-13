@@ -235,5 +235,34 @@ function importSVG(text) {
   return { shapes, w, h, skipped };
 }
 
-root.AM = { toSVG, toXML, parsePath, compound, importSVG };
+// Untuk SVG dari luar: gabung ke layer sewarna bila tidak ada layer di atasnya yang bersinggungan.
+function mergeLayers(shapes) {
+  const box = segs => {
+    const b = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const g of segs) for (const p of g) {
+      b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]);
+    }
+    return b;
+  };
+  const hit = (a, b) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
+  const layers = [];
+  for (const s of shapes) {
+    const key = s.color.join(',') + '/' + s.alpha, bb = box(s.segs);
+    const sign = Math.sign(root.Tracer.area(s.segs.map(g => g[0]))) || 1;
+    let target = null;
+    for (let i = layers.length - 1; i >= 0; i--) {
+      const l = layers[i];
+      const touching = l.boxes.some(b => hit(b, bb));
+      if (l.key === key && (s.alpha >= 1 || !touching)) { target = l; break; }
+      if (touching) break;
+    }
+    if (!target) layers.push(target = { key, color: s.color, alpha: s.alpha, parts: [], boxes: [], sign });
+    // samakan arah putaran supaya tidak saling melubangi
+    target.parts.push(sign === target.sign ? s.segs : s.segs.slice().reverse().map(g => g.slice().reverse()));
+    target.boxes.push(bb);
+  }
+  return layers.map(l => ({ color: l.color, alpha: l.alpha, segs: root.Tracer.chain(l.parts) }));
+}
+
+root.AM = { mergeLayers, toSVG, toXML, parsePath, compound, importSVG };
 })(typeof window !== 'undefined' ? window : globalThis);

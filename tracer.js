@@ -255,6 +255,81 @@ function hasTransparent(p, lab, w, h) {
   return false;
 }
 
+// isi loop ke buffer kedalaman
+function paint(p, buf, w, h, val) {
+  let y0 = Infinity, y1 = -Infinity;
+  for (const q of p) { y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
+  const rows = [];
+  for (let i = 0; i < p.length; i++) {
+    const a = p[i], b = p[(i+1) % p.length];
+    if (a[1] === b[1]) continue;
+    const lo = Math.min(a[1], b[1]), hi = Math.max(a[1], b[1]);
+    for (let y = Math.max(0, Math.ceil(lo - 0.5)); y < h && y + 0.5 < hi; y++)
+      (rows[y] || (rows[y] = [])).push(a[0] + (y+0.5-a[1]) * (b[0]-a[0]) / (b[1]-a[1]));
+  }
+  rows.forEach((xs, y) => {
+    xs.sort((a, b) => a - b);
+    for (let k = 0; k + 1 < xs.length; k += 2)
+      for (let x = Math.max(0, Math.ceil(xs[k] - 0.5)); x < w && x + 0.5 < xs[k+1]; x++) buf[y*w + x] = val;
+  });
+}
+
+// Banyak bentuk -> satu path: dirantai lewat garis jembatan bolak-balik (luasnya nol).
+function chain(list) {
+  const rest = list.slice(1), back = [];
+  let out = list[0].slice(), at = list[0][0][0];
+  while (rest.length) {
+    let bi = 0, bd = Infinity;
+    rest.forEach((s, i) => { const d = (s[0][0][0]-at[0])**2 + (s[0][0][1]-at[1])**2; if (d < bd) { bd = d; bi = i; } });
+    const s = rest.splice(bi, 1)[0], to = s[0][0];
+    out.push([at, to]);
+    for (const g of s) out.push(g);
+    back.push([to, at]);
+    at = to;
+  }
+  return out.concat(back.reverse());
+}
+
+// Bentuk sewarna pada kedalaman yang sama tidak saling tumpang tindih -> aman digabung.
+function mergeByColor(shapes, w, h) {
+  const buf = new Int32Array(w * h), groups = new Map();
+  for (const s of shapes) {
+    const depth = buf[s.pixel];
+    paint(s.loop, buf, w, h, depth + 1);
+    const key = depth + ':' + s.color.join(',');
+    let g = groups.get(key);
+    if (!g) groups.set(key, g = { color: s.color, alpha: 1, depth, area: 0, parts: [] });
+    g.parts.push(s.segs); g.area += s.area;
+  }
+  return [...groups.values()].sort((a, b) => a.depth - b.depth || b.area - a.area)
+    .map(g => ({ color: g.color, alpha: 1, area: g.area, segs: chain(g.parts) }));
+}
+
+// Tebak jenis gambar dari banyaknya warna yang menutupi 90% piksel.
+function detect(data) {
+  const hist = new Map(); let total = 0;
+  for (let p = 0; p < data.length; p += 4) {
+    if (data[p+3] < 128) continue;
+    const key = ((data[p] >> 4) << 8) | ((data[p+1] >> 4) << 4) | (data[p+2] >> 4);
+    hist.set(key, (hist.get(key) || 0) + 1); total++;
+  }
+  let sum = 0, n = 0;
+  for (const v of [...hist.values()].sort((a, b) => b - a)) { sum += v; n++; if (sum >= total * 0.9) break; }
+  return n <= 8 ? 'logo' : n <= 48 ? 'kartun' : 'realistis';
+}
+
+// Kasarkan bertahap sampai jumlah layer di bawah batas.
+function traceLimited(data, w, h, o) {
+  const opt = Object.assign({}, o);
+  let shapes = trace(data, w, h, opt);
+  for (let i = 0; i < 16 && o.max && shapes.length > o.max; i++) {
+    opt.speck = Math.ceil(Math.max(2, opt.speck) * 1.7);
+    if (i % 2) opt.colors = Math.max(2, Math.floor(opt.colors * 0.8));
+    shapes = trace(data, w, h, opt);
+  }
+  return shapes;
+}
+
 function trace(data, w, h, o) {
   const n = w * h;
   const pal = quantize(data, n, o.colors);
@@ -272,10 +347,11 @@ function trace(data, w, h, o) {
       if (l === outer || l.a >= 0 || !hasTransparent(l.p, lab, w, h)) continue;
       segs = bridge(segs, toSegments(grow(simplify(l.p, o.eps), Math.min(o.grow, 0.4)), o.smooth));
     }
-    shapes.push({ color: pal[c.label], alpha: 1, segs, area: outer.a });
+    shapes.push({ color: pal[c.label], alpha: 1, segs, area: outer.a, loop: outer.p, pixel: c.px[0] });
   });
-  return shapes.sort((a, b) => b.area - a.area);
+  shapes.sort((a, b) => b.area - a.area);
+  return o.merge ? mergeByColor(shapes, w, h) : shapes;
 }
 
-root.Tracer = { trace, bridge, area };
+root.Tracer = { trace, traceLimited, detect, chain, bridge, area };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -59,8 +59,34 @@ async function loadImage(file) {
     if (my !== job1) return;
     img = el; name1 = file.name.replace(/\.[^.]+$/, '');
     show($('orig1'), file);
-    trace();
+    applyPreset();
   } catch (e) { if (my === job1) status(1, 'Gagal: ' + e.message, true); }
+}
+
+const PRESET = {
+  logo:      { colors: 6,  size: 600, speck: 24, eps: 1.0, max: 30 },
+  kartun:    { colors: 12, size: 600, speck: 30, eps: 1.2, max: 60 },
+  realistis: { colors: 24, size: 500, speck: 20, eps: 1.4, max: 150 }
+};
+let kind = 'logo';
+
+function applyPreset() {
+  if (!img) { if ($('mode').value !== 'auto') setSliders($('mode').value); return; }
+  kind = $('mode').value;
+  if (kind === 'auto') {
+    const c = document.createElement('canvas');
+    const k = Math.min(1, 200 / Math.max(img.naturalWidth, img.naturalHeight));
+    c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    kind = Tracer.detect(ctx.getImageData(0, 0, c.width, c.height).data);
+  }
+  setSliders(kind);
+  trace();
+}
+function setSliders(name) {
+  Object.entries(PRESET[name]).forEach(([id, v]) => { $(id).value = v; $(id).dispatchEvent(new Event('input')); });
 }
 
 function trace() {
@@ -73,31 +99,41 @@ function trace() {
       const c = document.createElement('canvas'); c.width = w; c.height = h;
       const ctx = c.getContext('2d', { willReadFrequently: true });
       ctx.drawImage(img, 0, 0, w, h);
-      const shapes = Tracer.trace(ctx.getImageData(0, 0, w, h).data, w, h, {
+      const shapes = Tracer.traceLimited(ctx.getImageData(0, 0, w, h).data, w, h, {
         colors: +$('colors').value, speck: +$('speck').value, eps: +$('eps').value,
-        grow: +$('grow').value, smooth: $('smooth').checked
+        grow: +$('grow').value, smooth: $('smooth').checked, merge: $('merge').checked, max: +$('max').value
       });
       if (!shapes.length) throw new Error('Tidak ada bentuk yang bisa diambil (gambar transparan semua?)');
       traced = { shapes, w, h };
       show($('result1'), svgBlob(traced));
-      status(1, 'Selesai: ' + shapes.length + ' bentuk.' + tooMany(shapes.length));
+      status(1, 'Selesai (' + kind + '): ' + shapes.length + ' layer.' +
+        (shapes.length > +$('max').value ? ' Tidak bisa ditekan di bawah batas, kurangi Jumlah warna.' : ''));
       $('dlSvg').disabled = false;
     } catch (e) { status(1, 'Gagal: ' + e.message, true); }
   }, 60);
 }
 
 setupDrop(1, loadImage);
-['colors', 'size', 'speck', 'eps', 'grow', 'smooth'].forEach(i => $(i).addEventListener('change', trace));
+$('mode').addEventListener('change', applyPreset);
+['colors', 'size', 'speck', 'eps', 'grow', 'smooth', 'max', 'merge'].forEach(i => $(i).addEventListener('change', trace));
 $('dlSvg').onclick = () => download(AM.toSVG(traced.shapes, traced.w, traced.h), name1, 'svg', 'image/svg+xml');
 
 /* ---- Menu 2: SVG -> XML ---- */
-let svg = null, job2 = 0;
+let svg = null, raw = null, job2 = 0;
+function applyMerge() {
+  if (!raw) return;
+  svg = { shapes: $('merge2').checked ? AM.mergeLayers(raw.shapes) : raw.shapes, w: raw.w, h: raw.h };
+  show($('result2'), svgBlob(svg));
+  const n = svg.shapes.length;
+  status(2, 'Siap: ' + n + ' layer.' + tooMany(n) +
+    (raw.skipped ? ' Catatan: stroke, gradasi, teks, atau gambar di SVG tidak ikut persis.' : ''));
+}
 const xmlButtons = on => { $('dlXml').disabled = $('copyXml').disabled = !on; };
 
 async function loadSvg(file) {
   if (!file) return;
   const my = ++job2;
-  svg = null; xmlButtons(false);
+  svg = raw = null; xmlButtons(false);
   $('orig2').replaceChildren(); $('result2').replaceChildren();
   status(2, 'Membaca file...');
   try {
@@ -107,12 +143,10 @@ async function loadSvg(file) {
     if (my !== job2) return;
     const r = AM.importSVG(text);
     if (!r.shapes.length) throw new Error('Tidak ada bentuk berwarna di SVG ini');
-    svg = r;
+    raw = r;
     show($('orig2'), new Blob([text], { type: 'image/svg+xml' }));
-    show($('result2'), svgBlob(r));
     $('title').value = file.name.replace(/\.[^.]+$/, '') || 'Proyek SVG';
-    status(2, 'Siap: ' + r.shapes.length + ' layer.' + tooMany(r.shapes.length) +
-      (r.skipped ? ' Catatan: stroke, gradasi, teks, atau gambar di SVG tidak ikut persis.' : ''));
+    applyMerge();
     xmlButtons(true);
   } catch (e) { if (my === job2) status(2, 'Gagal: ' + e.message, true); }
 }
@@ -133,6 +167,7 @@ function xml() {
 }
 
 setupDrop(2, loadSvg);
+$('merge2').addEventListener('change', applyMerge);
 $('dlXml').onclick = () => download(xml(), $('title').value, 'xml', 'application/xml');
 $('copyXml').onclick = async () => {
   try { await navigator.clipboard.writeText(xml()); status(2, 'XML sudah disalin.'); }

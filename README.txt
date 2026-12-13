@@ -14,3 +14,8 @@ TIPS
 - Logo / ikon / kartun hasilnya paling bagus.
 - Kalau bentuk aneh di Alight Motion, matikan "Kurva halus" di Menu 1, lalu convert ulang.
 - Kalau bentuk saling menutupi, centang "Balik urutan layer" di Menu 2.
+
+BIAR ALIGHT MOTION TIDAK LAG
+- "Jenis gambar": Otomatis / Logo / Kartun / Realistis.
+- Turunkan "Maksimal layer" kalau masih lag.
+- "Gabung warna sama" membuat satu layer berisi banyak bentuk. Matikan kalau mau edit per bentuk.
