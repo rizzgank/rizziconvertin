@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Converter Alight Motion</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<h1>Converter <span>Alight Motion</span></h1>
+<p class="sub">Semua diproses di browser kamu, file tidak diupload ke server.</p>
+
+<nav class="tabs">
+  <button type="button" id="tab1" class="active">PNG / JPG → SVG</button>
+  <button type="button" id="tab2">SVG → XML</button>
+</nav>
+
+<div id="page1">
+<label id="drop1" class="card drop">
+  <input type="file" id="file1" accept="image/png,image/jpeg,.png,.jpg,.jpeg">
+  <b>Pilih / seret file di sini</b><small>PNG atau JPG</small>
+</label>
+<section class="card">
+  <h2>Pengaturan tracing</h2>
+  <div class="grid">
+    <label>Jumlah warna <output></output><input type="range" id="colors" min="2" max="32" value="8"></label>
+    <label>Detail (resolusi) <output></output><input type="range" id="size" min="128" max="1200" step="8" value="600"></label>
+    <label>Buang bintik (px) <output></output><input type="range" id="speck" min="1" max="200" value="16"></label>
+    <label>Penyederhanaan <output></output><input type="range" id="eps" min="0.3" max="4" step="0.1" value="0.9"></label>
+    <label>Tutup celah (px) <output></output><input type="range" id="grow" min="0" max="1.5" step="0.1" value="0.4"></label>
+    <label class="check"><input type="checkbox" id="smooth" checked> Kurva halus</label>
+  </div>
+</section>
+
+<p id="status1" class="status" role="status">Belum ada file.</p>
+<div class="previews">
+  <figure class="card"><figcaption>Gambar asli</figcaption><div class="box" id="orig1"></div></figure>
+  <figure class="card"><figcaption>Hasil SVG</figcaption><div class="box" id="result1"></div></figure>
+</div>
+<div class="actions">
+  <button id="dlSvg" class="primary" disabled>Download SVG</button>
+</div>
+</div>
+
+<div id="page2" hidden>
+<label id="drop2" class="card drop">
+  <input type="file" id="file2" accept="image/svg+xml,.svg">
+  <b>Pilih / seret file di sini</b><small>File SVG</small>
+</label>
+<section class="card">
+  <h2>Pengaturan Alight Motion</h2>
+  <div class="grid">
+    <label>Nama proyek<input type="text" id="title" value="Proyek SVG"></label>
+    <label>Ukuran kanvas<select id="canvas">
+      <option value="1080x1350">1080 × 1350 (4:5)</option>
+      <option value="1080x1080">1080 × 1080 (1:1)</option>
+      <option value="1080x1920">1080 × 1920 (9:16)</option>
+      <option value="1920x1080">1920 × 1080 (16:9)</option>
+      <option value="image">Sesuai gambar</option>
+    </select></label>
+    <label>Ukuran gambar di kanvas (%) <output></output><input type="range" id="fit" min="10" max="100" value="80"></label>
+    <label>Durasi (detik)<input type="number" id="dur" min="0.5" max="600" step="0.5" value="2"></label>
+    <label>Latar<select id="bg"><option value="#FF000000">Hitam</option><option value="#FFFFFFFF">Putih</option><option value="#00000000">Transparan</option></select></label>
+    <label class="check"><input type="checkbox" id="reverse"> Balik urutan layer</label>
+  </div>
+</section>
+
+<p id="status2" class="status" role="status">Belum ada file.</p>
+<div class="previews">
+  <figure class="card"><figcaption>SVG asli</figcaption><div class="box" id="orig2"></div></figure>
+  <figure class="card"><figcaption>Pratinjau bentuk untuk XML</figcaption><div class="box" id="result2"></div></figure>
+</div>
+<div class="actions">
+  <button id="dlXml" class="primary" disabled>Download XML Alight Motion</button>
+  <button id="copyXml" disabled>Salin XML</button>
+</div>
+</div>
+</main>
+<script src="tracer.js"></script>
+<script src="svg2am.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
